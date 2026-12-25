@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "Alex Sample",
+  "headline": "Software Engineer",
+  "email": "alex@example.com",
+  "phone": "+1 555 123 4567",
+  "sections": [
+    {
+      "type": "summary",
+      "title": "Professional Summary",
+      "text": "Software engineer experienced in building reliable applications and automating workflows."
+    },
+    {
+      "type": "skills",
+      "title": "Technical Skills",
+      "items": [
+        { "title": "Languages and tools", "description": "Swift, Python, SQL, Git" }
+      ]
+    },
+    {
+      "type": "experience",
+      "title": "Work Experience and Projects",
+      "items": [
+        {
+          "title": "Example Company",
+          "subtitle": "Software Engineer",
+          "date": "2022 – Present",
+          "projects": [
+            {
+              "title": "Document Platform",
+              "description": "A system for creating documents.",
+              "role": "Software Engineer",
+              "technologies": "Swift, PostgreSQL",
+              "bullets": "Designed the document generation workflow.\nImproved reliability and performance."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "education",
+      "title": "Education",
+      "items": [
+        { "title": "Example University", "date": "2018 – 2022", "description": "BSc in Computer Science" }
+      ]
+    }
+  ]
+}
