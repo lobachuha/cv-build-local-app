@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "language": "ru",
+  "name": "Алексей Иванов",
+  "headline": "Разработчик ПО",
+  "email": "alex@example.com",
+  "phone": "+1 555 123 4567",
+  "sections": [
+    {
+      "type": "summary",
+      "title": "О себе",
+      "text": "Разработчик программного обеспечения с опытом создания надёжных приложений."
+    },
+    {
+      "type": "skills",
+      "title": "Технологический стек",
+      "items": [
+        {
+          "title": "Языки и разработка",
+          "description": "Swift, Python, SQL, Git"
+        }
+      ]
+    },
+    {
+      "type": "experience",
+      "title": "Опыт работы и проекты",
+      "items": [
+        {
+          "title": "Пример компании",
+          "subtitle": "Разработчик ПО",
+          "date": "2022 — настоящее время",
+          "projects": [
+            {
+              "title": "Платформа документов",
+              "description": "Система для создания документов.",
+              "role": "Разработчик ПО",
+              "technologies": "Swift, PostgreSQL",
+              "bullets": "Разработал процесс создания документов.\nПовысил надёжность и производительность."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "education",
+      "title": "Образование",
+      "items": [
+        {
+          "title": "Пример университета",
+          "date": "2018 — 2022",
+          "description": "Информатика и вычислительная техника"
+        }
+      ]
+    }
+  ],
+  "linkedin": "https://www.linkedin.com/in/example",
+  "github": "https://github.com/example",
+  "telegram": "https://t.me/example"
+}

@@ -7,5 +7,6 @@ xcrun swiftc -parse-as-library -O -module-cache-path "$PWD/build/module-cache" S
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Examples/example-cv.json "$APP/Contents/Resources/example-cv.json"
+cp Examples/example-cv-ru.json "$APP/Contents/Resources/example-cv-ru.json"
 codesign --force --deep --sign - "$APP" >/dev/null
 printf 'Built: %s\n' "$APP"

@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "language": "en",
   "name": "Alex Sample",
   "headline": "Software Engineer",
   "email": "alex@example.com",
@@ -14,7 +15,10 @@
       "type": "skills",
       "title": "Technical Skills",
       "items": [
-        { "title": "Languages and tools", "description": "Swift, Python, SQL, Git" }
+        {
+          "title": "Languages and tools",
+          "description": "Swift, Python, SQL, Git"
+        }
       ]
     },
     {
@@ -41,8 +45,15 @@
       "type": "education",
       "title": "Education",
       "items": [
-        { "title": "Example University", "date": "2018 – 2022", "description": "BSc in Computer Science" }
+        {
+          "title": "Example University",
+          "date": "2018 – 2022",
+          "description": "BSc in Computer Science"
+        }
       ]
     }
-  ]
+  ],
+  "linkedin": "https://www.linkedin.com/in/example",
+  "github": "https://github.com/example",
+  "telegram": "https://t.me/example"
 }
