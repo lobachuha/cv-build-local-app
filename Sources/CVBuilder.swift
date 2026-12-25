@@ -41,7 +41,7 @@ struct CVDocument: Codable, Equatable {
 
 @MainActor final class Store: ObservableObject {
     @Published var document = CVDocument() { didSet { if !loading { scheduleSave() } } }
-    @Published var folder: URL?; @Published var files: [URL] = []; @Published var selected: URL?; @Published var error: String?; @Published var status = ""; @Published var importText = ""; @Published var showImport = false; @Published var exampleCopied = false; @Published var showRename = false; @Published var renameText = ""
+    @Published var folder: URL?; @Published var files: [URL] = []; @Published var selected: URL?; @Published var error: String?; @Published var status = ""; @Published var importText = ""; @Published var showImport = false; @Published var exampleCopied = false; @Published var showRename = false; @Published var renameText = ""; @Published var showDeleteConfirmation = false; var renameTarget: URL?; var deleteTarget: URL?
     var loading = false; var pending: DispatchWorkItem?; let encoder = JSONEncoder(); let decoder = JSONDecoder()
     init(restoreFolder: Bool = true) { encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]; if restoreFolder, let path = UserDefaults.standard.string(forKey: "cv.folder") { let url = URL(fileURLWithPath: path, isDirectory: true); if FileManager.default.fileExists(atPath: path) { folder = url; reload(); if let first = files.first { open(first) } else { newDocument() } } } }
     func chooseFolder() { let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.prompt = "Choose Folder"; if p.runModal() == .OK, let url = p.url { saveNow(); folder = url; UserDefaults.standard.set(url.path, forKey: "cv.folder"); reload(); if let first = files.first { open(first) } else { newDocument() } } }
@@ -75,7 +75,38 @@ struct CVDocument: Codable, Equatable {
         status = "JSON example copied"
     }
     func importFile() { let p = NSOpenPanel(); p.allowedContentTypes = [.json]; if p.runModal() == .OK, let u = p.url { do { importData(try Data(contentsOf: u)) } catch { self.error = error.localizedDescription } } }
-    func renameCurrent() { guard let url = selected, let folder else { return }; let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines); guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else { error = "Choose a valid name without slashes."; return }; let target = folder.appendingPathComponent(name).appendingPathExtension("json"); if target == url { return }; guard !FileManager.default.fileExists(atPath: target.path) else { error = "A CV with this name already exists."; return }; saveNow(); do { try FileManager.default.moveItem(at: url, to: target); selected = target; reload() } catch { self.error = "Could not rename CV: \(error.localizedDescription)" } }
+    func beginRename(_ url: URL) {
+        renameTarget = url
+        renameText = url.deletingPathExtension().lastPathComponent
+        showRename = true
+    }
+    func renameCurrent() {
+        guard let url = renameTarget, let folder else { return }
+        let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), name != ".", name != ".." else { error = "Choose a valid name without slashes."; return }
+        let target = folder.appendingPathComponent(name).appendingPathExtension("json")
+        if target == url { return }
+        guard !FileManager.default.fileExists(atPath: target.path) else { error = "A CV with this name already exists."; return }
+        let isSelected = selected == url
+        if isSelected { saveNow(); if status == "Not saved" { return } }
+        do {
+            try FileManager.default.moveItem(at: url, to: target)
+            if isSelected { selected = target }
+            reload()
+        } catch { self.error = "Could not rename CV: \(error.localizedDescription)" }
+    }
+    func moveToTrash(_ url: URL) {
+        let isSelected = selected == url
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            if isSelected { pending?.cancel(); pending = nil; selected = nil }
+            reload()
+            if isSelected {
+                if let next = files.first { open(next) }
+                else { newDocument() }
+            }
+        } catch { self.error = "Could not move CV to Trash: \(error.localizedDescription)" }
+    }
     func scheduleSave() { pending?.cancel(); status = "Saving…"; let work = DispatchWorkItem { [weak self] in self?.saveNow() }; pending = work; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work) }
     func saveNow() { pending?.cancel(); pending = nil; guard !loading, let url = selected else { return }; do { try encoder.encode(document).write(to: url, options: .atomic); status = "Saved"; reload() } catch { status = "Not saved"; self.error = "Could not save your CV: \(error.localizedDescription)" } }
 }
@@ -218,18 +249,40 @@ struct PDFPreview: NSViewRepresentable {
     func makeNSView(context: Context) -> PDFView { let view = PDFView(); view.autoScales = true; view.displayMode = .singlePageContinuous; view.backgroundColor = NSColor.windowBackgroundColor; return view }
     func updateNSView(_ view: PDFView, context: Context) { if let data = try? exportPDF(document), let pdf = PDFDocument(data: data) { let page = view.currentPage.flatMap { view.document?.index(for: $0) } ?? 0; view.document = pdf; if page < pdf.pageCount, let p = pdf.page(at: page) { view.go(to: p) } } }
 }
+struct CVSidebar: View {
+    @ObservedObject var store: Store
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("CVs").font(.headline)
+                Spacer()
+                Button { store.newDocument() } label: { Image(systemName: "plus") }.help("New CV")
+            }.padding()
+            List(selection: Binding(get: { store.selected }, set: { if let url = $0 { store.open(url) } })) {
+                ForEach(store.files, id: \.self) { url in
+                    Text(url.deletingPathExtension().lastPathComponent)
+                        .tag(url as URL?)
+                        .contextMenu {
+                            Button("Rename…") { store.beginRename(url) }
+                            Button("Move to Trash…", role: .destructive) {
+                                store.deleteTarget = url
+                                store.showDeleteConfirmation = true
+                            }
+                        }
+                }
+            }.listStyle(.sidebar)
+            Button("Change Folder…") { store.chooseFolder() }.padding()
+        }.frame(minWidth: 165, idealWidth: 190, maxWidth: 250)
+    }
+}
 struct ContentView: View {
     @StateObject var store = Store(); let holder = WebHolder()
     var body: some View {
         Group { if store.folder == nil { VStack(spacing: 16) { Image(systemName: "doc.text.image").font(.system(size: 48)).foregroundStyle(.secondary); Text("Welcome to CV Studio").font(.largeTitle.bold()); Text("Choose a folder for your CVs to get started.").foregroundStyle(.secondary); Button("Choose Folder…") { store.chooseFolder() }.keyboardShortcut(.defaultAction).controlSize(.large) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
         else { HSplitView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack { Text("CVs").font(.headline); Spacer(); Button { store.newDocument() } label: { Image(systemName: "plus") }.help("New CV") }.padding()
-                List(selection: Binding(get: { store.selected }, set: { if let u = $0 { store.open(u) } })) { ForEach(store.files, id: \.self) { url in Text(url.deletingPathExtension().lastPathComponent).tag(url as URL?) } }.listStyle(.sidebar)
-                Button("Change Folder…") { store.chooseFolder() }.padding()
-            }.frame(minWidth: 165, idealWidth: 190, maxWidth: 250)
+            CVSidebar(store: store)
             VStack(spacing: 0) {
-                HStack { VStack(alignment: .leading) { Text("CV Editor").font(.title2.bold()); Text(store.status).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("Rename…") { store.renameText = store.selected?.deletingPathExtension().lastPathComponent ?? ""; store.showRename = true }; Menu("Import JSON") { Button("From File…") { store.importFile() }; Button("Paste JSON…") { store.importText = ""; store.exampleCopied = false; store.showImport = true }; Divider(); Button("Copy JSON Example") { store.copyJSONExample() } }; Button("Export PDF…") { store.saveNow(); let panel = NSSavePanel(); panel.allowedContentTypes = [.pdf]; panel.nameFieldStringValue = "CV.pdf"; if panel.runModal() == .OK, let url = panel.url { do { try exportPDF(store.document).write(to: url, options: .atomic) } catch { store.error = "Could not export PDF: \(error.localizedDescription)" } } }.buttonStyle(.borderedProminent) }.padding()
+                HStack { VStack(alignment: .leading) { Text("CV Editor").font(.title2.bold()); Text(store.status).font(.caption).foregroundStyle(.secondary) }; Spacer(); Button("Rename…") { if let url = store.selected { store.beginRename(url) } }; Menu("Import JSON") { Button("From File…") { store.importFile() }; Button("Paste JSON…") { store.importText = ""; store.exampleCopied = false; store.showImport = true }; Divider(); Button("Copy JSON Example") { store.copyJSONExample() } }; Button("Export PDF…") { store.saveNow(); let panel = NSSavePanel(); panel.allowedContentTypes = [.pdf]; panel.nameFieldStringValue = "CV.pdf"; if panel.runModal() == .OK, let url = panel.url { do { try exportPDF(store.document).write(to: url, options: .atomic) } catch { store.error = "Could not export PDF: \(error.localizedDescription)" } } }.buttonStyle(.borderedProminent) }.padding()
                 Divider()
                 HSplitView {
                     ScrollView { EditorView(document: $store.document) }.frame(minWidth: 350, idealWidth: 460)
@@ -239,6 +292,10 @@ struct ContentView: View {
         } } }.frame(minWidth: 950, minHeight: 650)
         .sheet(isPresented: $store.showImport) { VStack(alignment: .leading, spacing: 12) { Text("Paste CV JSON").font(.title2.bold()); Text("Paste a CV in the application’s JSON format.").foregroundStyle(.secondary); TextEditor(text: $store.importText).font(.system(.body, design: .monospaced)).border(Color.gray.opacity(0.3)); HStack { Button(store.exampleCopied ? "Copied!" : "Copy JSON Example") { store.copyJSONExample() }; Spacer(); Button("Cancel") { store.showImport = false }; Button("Import") { store.importData(Data(store.importText.utf8)) }.buttonStyle(.borderedProminent) } }.padding(20).frame(width: 650, height: 480).alert("Import error", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") } }
         .alert("Rename CV", isPresented: $store.showRename) { TextField("Name", text: $store.renameText); Button("Cancel", role: .cancel) { }; Button("Rename") { store.renameCurrent() } }
+        .alert("Move CV to Trash?", isPresented: $store.showDeleteConfirmation) {
+            Button("Cancel", role: .cancel) { store.deleteTarget = nil }
+            Button("Move to Trash", role: .destructive) { if let url = store.deleteTarget { store.moveToTrash(url) }; store.deleteTarget = nil }
+        } message: { Text("Move \(store.deleteTarget?.deletingPathExtension().lastPathComponent ?? "this CV") to the Trash? Exported PDFs will remain unchanged.") }
         .alert("CV Studio", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in store.saveNow() }
     }

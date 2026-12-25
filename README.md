@@ -1,23 +1,64 @@
 # CV Studio
 
-Локальное приложение macOS для редактирования нескольких CV и экспорта в PDF. Интерфейс приложения на английском языке.
+CV Studio is a local macOS app for editing CVs and exporting them as PDFs. It supports multiple CVs, English and Russian section labels, JSON import, and a live PDF preview.
 
-## Запуск
+## Screenshots
 
-Сначала соберите приложение по инструкции ниже, затем откройте `build/CV Studio.app`. При первом запуске выберите папку для CV. Приложение создаст в ней пустое резюме. Папку можно изменить кнопкой **Change Folder…**. Для нового резюме нажмите **+**, а для переименования — **Rename…**. Все изменения сохраняются автоматически в отдельный JSON-файл.
+The editor with a live PDF preview:
 
-Разделы добавляются через **Add Section**, порядок меняется стрелками в заголовке. Для каждой компании можно добавить несколько проектов. Предварительный просмотр показывает тот же PDF, который создаётся кнопкой **Export PDF…**.
+![CV Studio editor and PDF preview](screenshots/editor.jpg)
 
-## Язык и ссылки
+The CV context menu:
 
-В редакторе для каждого CV выберите **English** или **Русский**. Типовые заголовки и подписи в PDF меняются по выбранному языку; собственные заголовки и введённый текст не переводятся. В шапке доступны поля LinkedIn, GitHub и Telegram. Можно указать полный URL или имя пользователя (для Telegram — также `@username`); ссылки будут активны в PDF.
+![CV Studio context menu](screenshots/menu.jpg)
 
-## Импорт JSON
+## Features
 
-Выберите **Import JSON → From File…** или **Paste JSON…**. Пример структуры можно скопировать через **Import JSON → Copy JSON Example** или кнопкой в окне вставки JSON. Копируется пример для выбранного языка CV. Файлы примеров также находятся в `Examples/example-cv.json` и `Examples/example-cv-ru.json`. Поле `language` принимает `en` или `ru`; при отсутствии используется `en`. Для ссылок используются поля `linkedin`, `github`, `telegram`. Допустимы типы разделов `summary`, `skills`, `experience`, `education`. Поле `sections` обязательно; остальные поля могут отсутствовать и будут заполнены пустыми значениями. Список достижений проекта (`bullets`) — строка с одним достижением на строку. После импорта создаётся новый файл; исходный файл не изменяется.
+- Edit CV sections and reorder them.
+- Preview and export PDFs using the same rendering code.
+- Import JSON from a file or pasted text.
+- Add clickable LinkedIn, GitHub, and Telegram links.
+- Save each CV locally as a JSON file.
+- Rename CVs or move them to the macOS Trash.
 
-## Сборка
+## Implementation notes
 
-На Mac с Xcode выполните `./scripts/build.sh`. Собранное приложение находится в `build/CV Studio.app`. Текущая сборка выполнена для архитектуры этого Mac (Apple Silicon) и подписана локальной подписью.
+- **PDF layout:** [Core Text](https://developer.apple.com/documentation/coretext) lays out text across pages. [Core Graphics](https://developer.apple.com/documentation/coregraphics/cgcontext/seturl%28_%3Afor%3A%29) adds clickable link areas to the PDF.
+- **Live preview:** [PDFKit](https://developer.apple.com/documentation/pdfkit) displays the PDF generated from the current document.
+- **Local persistence:** Changes are saved after a short delay, and files are written atomically. [Foundation](https://developer.apple.com/documentation/foundation/filemanager) handles file operations and moving CVs to the Trash.
+- **JSON compatibility:** The importer fills missing optional fields and accepts documents created before language and social-link fields were added.
+- **Language selection:** Default section titles change between English and Russian. User-written text and custom titles are preserved.
 
-Макет PDF повторяет основные элементы образца, но отличается используемым шрифтом и деталями типографики. Приложение работает локально; экспорт PDF запускается вручную и сохраняется в выбранное место.
+## Technology
+
+- [Swift](https://www.swift.org/) and [SwiftUI](https://developer.apple.com/documentation/swiftui) for the application and editor.
+- [AppKit](https://developer.apple.com/documentation/appkit) for native macOS dialogs, clipboard access, and application integration.
+- [Core Text](https://developer.apple.com/documentation/coretext), [Core Graphics](https://developer.apple.com/documentation/coregraphics), and [PDFKit](https://developer.apple.com/documentation/pdfkit) for PDF generation and preview.
+- [Times New Roman](https://learn.microsoft.com/en-us/typography/font-list/times-new-roman) for PDF text, with a system-font fallback.
+
+The project uses macOS frameworks and does not require third-party packages.
+
+## Project structure
+
+```text
+.
+├── Examples/
+├── Resources/
+├── Sources/
+├── Tests/
+├── scripts/
+├── screenshots/
+├── .gitignore
+└── README.md
+```
+
+- [Examples/](./Examples/) contains English and Russian JSON examples.
+- [Resources/](./Resources/) contains the app icon and bundle configuration.
+- [Sources/](./Sources/) contains the SwiftUI editor, data model, storage, and PDF rendering code.
+- [Tests/](./Tests/) contains checks for JSON compatibility, Russian PDF text, and link annotations.
+- [scripts/](./scripts/) contains the macOS build script.
+- [screenshots/](./screenshots/) contains the interface images.
+
+## Build
+
+On a Mac with Xcode, run `./scripts/build.sh`. The script creates `build/CV Studio.app` and signs it locally. The output is built for the host Mac's architecture.
