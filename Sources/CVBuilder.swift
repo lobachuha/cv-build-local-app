@@ -246,7 +246,7 @@ struct ContentView: View {
 struct EditorView: View {
     @Binding var document: CVDocument
     var body: some View { VStack(alignment: .leading, spacing: 16) {
-        GroupBox("CV language") { Picker("Language", selection: Binding(get: { document.language }, set: { changeLanguage($0) })) { Text("English").tag("en"); Text("Русский").tag("ru") }.pickerStyle(.segmented).padding(5) }
+        GroupBox("CV language") { Picker("Language", selection: Binding(get: { document.language }, set: { changeLanguage($0) })) { Text("English").tag("en"); Text("Русский").tag("ru") }.pickerStyle(.segmented).labelsHidden().padding(5) }
         GroupBox(document.language == "ru" ? "Личные данные" : "Personal details") { VStack { TextField(document.language == "ru" ? "Имя и фамилия" : "Full name", text: $document.name); TextField(document.language == "ru" ? "Должность" : "Professional title", text: $document.headline); TextField("Email", text: $document.email); TextField(document.language == "ru" ? "Телефон" : "Phone", text: $document.phone); TextField("LinkedIn URL", text: $document.linkedin); TextField("GitHub URL", text: $document.github); TextField("Telegram URL / @username", text: $document.telegram) }.textFieldStyle(.roundedBorder).padding(5) }
         ForEach($document.sections) { $section in
             GroupBox { VStack(alignment: .leading, spacing: 10) {
